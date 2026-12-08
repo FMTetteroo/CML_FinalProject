@@ -1,4 +1,4 @@
-"""Module containing helper functions for final CML project."""
+"""Module containing helper, bound construction and plotting functions for final CML project."""
 
 
 

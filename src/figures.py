@@ -8,6 +8,7 @@ import matplotlib.pyplot as plt
 import networkx as nx
 import numpy as np
 from matplotlib.patches import Patch
+import plotly.graph_objects as go
 
 GRAPH_POSITIONS = { #set positions circles manually for readability purposes
     "Education \nyears": (0, 0.8),
@@ -26,6 +27,44 @@ FONT_INSTRUCTIONS={"size": 12, "family": "Times New Roman", "color": NEAR_BLACK}
 # endregion
 
 # region Graph functions
+
+# region Comp bounds
+
+def plot_compare_bounds(manski_b, entropy_b, yadl_b, true_ate, scen_type:str = "Confounding"):
+    """Plot a comparison of the different boudning methods."""
+    methods_ate = [
+        ("Manski (No Assumptions)", manski_b, STEEL_BLUE),
+        ("Entropy (theta=0.1)", entropy_b, GREEN),
+        ("Yadlowski", [yadl_b.lower, yadl_b.upper], WARM_ORANGE),
+    ]
+    fig, ax = plt.subplots(figsize=(9, 5))
+
+    for i, (label, bounds, color) in enumerate(methods_ate):
+        width = bounds[1] - bounds[0]
+        ax.barh(i, width, left=bounds[0], height=0.5, color=color,
+                edgecolor=NEAR_BLACK, linewidth=0.8, alpha=0.85)
+        ax.text(bounds[1] + 0.01, i, f"[{bounds[0]:.3f}, {bounds[1]:.3f}]",
+                va="center", fontsize=9, color=NEAR_BLACK)
+
+    ax.axvline(x=true_ate, color=NEAR_BLACK, linestyle="--", linewidth=2,
+            label=f"True ATE = {true_ate:.2f}")
+
+    ax.set_yticks([0, 1, 2])
+    ax.set_yticklabels(["Manski (No Assumptions)","Entropy (theta=0.1)", r"Yadlowski ($\Gamma$)"], fontdict=FONT_INSTRUCTIONS)
+    ax.set_xlabel("Average Treatment Effect (ATE)", fontdict=FONT_INSTRUCTIONS)
+    title = "Comparing Causal Bounds on the ATE "
+    if scen_type == "Unconfounding":
+        title += "under No Confounding"
+    else: title += "under Unonbserved Confounding"
+    ax.set_title(title, fontsize=20, fontdict=FONT_INSTRUCTIONS)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.12), fontsize=10, ncol=2)
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    plt.show()
+
+# endregion
+
+# region DAG plot
 
 def plot_dag() -> plt.Figure:
     """Create Direct Acylic Graph of the case study Job Training Program."""
@@ -46,7 +85,7 @@ def plot_dag() -> plt.Figure:
         node_color="#279f79",
         edgecolors="black",
         width=1.0,
-        font_size=10,
+        font_size=9,
         font_weight="bold",
         arrowsize=18,
     )
@@ -56,6 +95,8 @@ def plot_dag() -> plt.Figure:
     plt.ylim(-0.4, 1.3)
     plt.show()
 
+# endregion
+# region Density plot
 
 def plot_density_treatment(data):
     """
@@ -143,7 +184,29 @@ def plot_density_treatment(data):
 
         plt.show()
 
-def plot_fig2_replica(results_dict:dict[str, list[float]], true_ate: float, type_scen:str = "Confounding"): 
+# endregion
+
+# region Entropy Bound 
+
+def plot_entropy_bounds(entro_results:dict[float, list[float]], ate_conf: float, ate_unconf: float) -> go.Figure:
+    x_vals_plot = [i for i in entro_results.keys()]
+    fig = go.Figure(data = [go.Scatter(x = x_vals_plot, y= [i[0][0] for i in entro_results.values()], line={"color": "crimson"}, name = "Confounding Lower")])
+    fig.add_scatter(x = x_vals_plot, y= [i[0][1] for i in entro_results.values()], line={"color": "darkorange"}, name= "Confounding Upper")
+    fig.add_scatter(x = x_vals_plot, y= [i[1][0] for i in entro_results.values()], line={"color": "lightblue"}, name= "No Confounding Lower")
+    fig.add_scatter(x = x_vals_plot, y= [i[1][1] for i in entro_results.values()], line={"color": "darkblue"}, name= "No Confounding Upper")
+    fig.update_layout(title_text=f"Entropy Bounds under Confounding and No Confounding for different theta's.",
+                    title_font_size=18, width = 800, margin=dict(l=15, t = 50, r=15, b=15), height = 400)
+    fig.update_xaxes(title_text='Theta', tickvals=x_vals_plot)
+    fig.update_yaxes(title_text='Bound value')
+    fig.add_hline(ate_unconf, line_dash = "dash", annotation_text= f"True ATE No Confounding: {ate_unconf:.2f}", annotation_position = "bottom right")
+    fig.add_hline(ate_conf, line_dash = "dot", annotation_text= f"True ATE Confounding: {ate_conf:.2f}", annotation_position = "top right")
+    fig.show()
+
+# endregion
+
+# region fig 2 Yadl repl 
+
+def plot_fig2_Yadl_replica(results_dict:dict[str, list[float]], true_ate: float, type_scen:str = "Confounding"): 
 
     # Extract and sort the gammas and their corresponding bounds
     gammas = sorted(results_dict.keys())
@@ -181,36 +244,8 @@ def plot_fig2_replica(results_dict:dict[str, list[float]], true_ate: float, type
     plt.tight_layout()
     plt.show()
 
-def plot_compare_bounds(manski_b, entropy_b, yadl_b, true_ate, scen_type:str = "Confounding"):
-    """Plot a comparison of the different boudning methods."""
-    methods_ate = [
-        ("Manski (No Assumptions)", manski_b, STEEL_BLUE),
-        ("Entropy (theta=0.1)", entropy_b, GREEN),
-        ("Yadlowski", [yadl_b.lower, yadl_b.upper], WARM_ORANGE),
-    ]
-    fig, ax = plt.subplots(figsize=(9, 5))
+# endregion
 
-    for i, (label, bounds, color) in enumerate(methods_ate):
-        width = bounds[1] - bounds[0]
-        ax.barh(i, width, left=bounds[0], height=0.5, color=color,
-                edgecolor=NEAR_BLACK, linewidth=0.8, alpha=0.85)
-        ax.text(bounds[1] + 0.01, i, f"[{bounds[0]:.3f}, {bounds[1]:.3f}]",
-                va="center", fontsize=9, color=NEAR_BLACK)
 
-    ax.axvline(x=true_ate, color=NEAR_BLACK, linestyle="--", linewidth=2,
-            label=f"True ATE = {true_ate:.2f}")
-
-    ax.set_yticks([0, 1, 2])
-    ax.set_yticklabels(["Manski (No Assumptions)","Entropy (theta=0.1)", r"Yadlowski ($\Gamma$)"], fontdict=FONT_INSTRUCTIONS)
-    ax.set_xlabel("Average Treatment Effect (ATE)", fontdict=FONT_INSTRUCTIONS)
-    title = "Comparing Causal Bounds on the ATE "
-    if scen_type == "Unconfounding":
-        title += "under No Confounding"
-    else: title += "under Unonbserved Confounding"
-    ax.set_title(title, fontsize=20, fontdict=FONT_INSTRUCTIONS)
-    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.12), fontsize=10, ncol=2)
-    ax.spines["top"].set_visible(False)
-    ax.spines["right"].set_visible(False)
-    plt.show()
 
 # endregion
