@@ -30,7 +30,7 @@ FONT_INSTRUCTIONS={"size": 12, "family": "Times New Roman", "color": NEAR_BLACK}
 
 # region Comp bounds
 
-def plot_compare_bounds(manski_b, entropy_b, yadl_b, true_ate, scen_type:str = "Confounding"):
+def plot_compare_bounds(manski_b, entropy_b, yadl_b, true_ate, scen_type:str = "Confounding") -> None:
     """Plot a comparison of the different boudning methods."""
     methods_ate = [
         ("Manski (No Assumptions)", manski_b, STEEL_BLUE),
@@ -66,7 +66,7 @@ def plot_compare_bounds(manski_b, entropy_b, yadl_b, true_ate, scen_type:str = "
 
 # region DAG plot
 
-def plot_dag() -> plt.Figure:
+def plot_dag() -> None:
     """Create Direct Acylic Graph of the case study Job Training Program."""
     triangle_graph = nx.DiGraph([ # Nodes and their relationship
         ("Training", "Employed"),
@@ -98,7 +98,7 @@ def plot_dag() -> plt.Figure:
 # endregion
 # region Density plot
 
-def plot_density_treatment(data):
+def plot_density_treatment(data) -> None:
     """
     Plot density of treated and untreated cases in the Confounding vs No Confounding scenarios.
     
@@ -188,7 +188,7 @@ def plot_density_treatment(data):
 
 # region Entropy Bound 
 
-def plot_entropy_bounds(entro_results:dict[float, list[float]], ate_conf: float, ate_unconf: float) -> go.Figure:
+def plot_entropy_bounds(entro_results:dict[float, list[float]], ate_conf: float, ate_unconf: float) -> None:
     x_vals_plot = [i for i in entro_results.keys()]
     fig = go.Figure(data = [go.Scatter(x = x_vals_plot, y= [i[0][0] for i in entro_results.values()], line={"color": "crimson"}, name = "Confounding Lower")])
     fig.add_scatter(x = x_vals_plot, y= [i[0][1] for i in entro_results.values()], line={"color": "darkorange"}, name= "Confounding Upper")
@@ -206,7 +206,7 @@ def plot_entropy_bounds(entro_results:dict[float, list[float]], ate_conf: float,
 
 # region fig 2 Yadl repl 
 
-def plot_fig2_Yadl_replica(results_dict:dict[str, list[float]], true_ate: float, type_scen:str = "Confounding"): 
+def plot_fig2_Yadl_replica(results_dict:dict[str, list[float]], true_ate: float, type_scen:str = "Confounding") -> None: 
 
     # Extract and sort the gammas and their corresponding bounds
     gammas = sorted(results_dict.keys())

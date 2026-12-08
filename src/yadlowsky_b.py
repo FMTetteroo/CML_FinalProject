@@ -13,11 +13,14 @@ Annals of Statistics 50(5), 2587-2615.
 """
 # region Initialisation and constants
 import typing
+import bisect
+
 from dataclasses import dataclass
 
 import numpy as np
 import xgboost as xgb
 from causalboundingengine.algorithms.algorithm import Algorithm  # type: ignore[typeMissingStubs]
+from causalboundingengine.scenarios import BinaryConf
 from scipy.stats import norm  # type: ignore[typeMissingStubs]
 
 DEFAULT_PARAMS = {"n_estimators":150, 
@@ -28,6 +31,7 @@ DEFAULT_PARAMS = {"n_estimators":150,
                         "tree_method":"hist",
                         "n_jobs":1}
 
+GAMMA_RANGE = [1.0, 1.5] # , 3.0, 10, 32
 # endregion
 
 # region estimate Theta
@@ -37,20 +41,6 @@ def psi(y:float, theta:float, gamma:float):
     """Estimate function psi_theta(y) = (y-theta)_+ - Gamma (y-theta)_-   (Eq. 17)."""
     r = y - theta
     return np.where(r > 0, r, 0.0) - gamma * np.where(r < 0, -r, 0.0)
-
-
-def gamma_loss(theta:float, y, gamma:float):
-    """
-    Calculate the weighted squared loss of l_Gamma (Eq. 20) manually.
-
-    Eq. 20: l_Gamma(theta, y) = 1/2 [ (y-theta)_+^2 + Gamma (y-theta)_-^2 ]
-
-    This function is used to show how using the mean of Y amongst treated individuals gives a higher
-    loss than using a fitted theta.
-    """
-    r = y - theta
-    return 0.5 * (np.where(r > 0, r, 0.0) ** 2 + gamma * np.where(r < 0, -r, 0.0) ** 2)
-
 
 def gamma_loss_objective(gamma:float):
     """
@@ -138,7 +128,6 @@ def _lower_mean_scores(y:int, a, W, gamma:float, folds, classifier, eps, seed):
 # endregion
 
 # region ATE Bounds
-#  tau^- = mu_1^- - mu_0^+ ,  tau^+ = mu_1^+ - mu_0^-  (Eq. 24-25)
 
 @dataclass
 class YadlowskyResult:
@@ -147,11 +136,6 @@ class YadlowskyResult:
     se_lower: float
     se_upper: float
     gamma: float
-
-    def ci(self, alpha:float=0.05):
-        """Simple conservative interval: widen each end by z_{1-alpha/2} * se."""
-        z = norm.ppf(1 - alpha / 2)
-        return float(self.lower - z * self.se_lower), float(self.upper + z * self.se_upper)
 
 
 def yadlowsky_ate(X, Y, covariates=None, gamma:float=1, n_folds:int=5, seed:int=0, classifier=None, eps:float=0.01):
@@ -170,6 +154,9 @@ def yadlowsky_ate(X, Y, covariates=None, gamma:float=1, n_folds:int=5, seed:int=
     
     The upper bound for E[Y(1)] / lower bound for E[Y(0)] come from the symmetry
     "bound -Y instead of Y" / "swap the roles of treated and control".
+    tau^- = mu_1^- - mu_0^+ ,  tau^+ = mu_1^+ - mu_0^-  (Eq. 24-25)
+
+    REPHRASE THIS
     """
     if gamma < 1:
         raise ValueError("Gamma must be >= 1 (Gamma = 1 means no unobserved confounding)")
@@ -187,7 +174,6 @@ def yadlowsky_ate(X, Y, covariates=None, gamma:float=1, n_folds:int=5, seed:int=
     S = lambda yy, aa: _lower_mean_scores(yy, aa, W, gamma, folds, classifier, eps, seed)
     lo_scores = S(y, a) + S(-y, 1 - a)          # tau^- = mu_1^- - mu_0^+
     up_scores = -(S(-y, a) + S(y, 1 - a))       # tau^+ = mu_1^+ - mu_0^-
-    print(lo_scores)
     return YadlowskyResult(lower=lo_scores.mean(), upper=up_scores.mean(),
                            se_lower=lo_scores.std(ddof=1) / np.sqrt(n),
                            se_upper=up_scores.std(ddof=1) / np.sqrt(n), gamma=gamma)
@@ -203,5 +189,40 @@ class YadlowskyBounds(Algorithm):
         # `Z` (the package's instrument) and any other leftovers land in **kwargs and are ignored
         res = yadlowsky_ate(X, Y, covariates=covariates, gamma=gamma)
         return float(res.lower), float(res.upper)
+
+
+class YadlowskyConf(BinaryConf): # explain diff with class above
+    """
+    Extend BinaryConf class with personalised Yadlowski bounds calculation for ATE.
+    """
+    AVAILABLE_ALGORITHMS = {
+        **BinaryConf.AVAILABLE_ALGORITHMS,
+        "ATE": {
+            **BinaryConf.AVAILABLE_ALGORITHMS["ATE"],
+            "yadlowsky": YadlowskyBounds,
+        },
+    }
+
+# endregion
+
+# region Construct Yadl. bounds
+
+def create_yadlowski_scenarios(data_dict:dict[str, typing.Any]) -> tuple[YadlowskyConf]:
+    yadl_conf = YadlowskyConf(data_dict["treatment_conf"], data_dict["employed_conf"])
+    yadl_unconf = YadlowskyConf(data_dict["treatment_unconf"], data_dict["employed_unconf"])
+    return (yadl_conf, yadl_unconf)
+
+def construct_yadlowski_bounds(GAMMA_TRUE: float, data_dict:dict[str, typing.Any], covars) -> dict[tuple[float | int,  str], list[float, float]]:
+    """
+    Constructing yadlowski bounds 
+    """
+    yadl_scenarios = create_yadlowski_scenarios(data_dict=data_dict)
+    results_yadl = {}
+    types = ["Conf", "Unconf"]
+    for scen, scen_type in zip(yadl_scenarios, types):
+        for g in GAMMA_RANGE:
+            lo, hi = scen.ATE.yadlowsky(covariates=covars, gamma=g)
+            results_yadl[(g, scen_type)] = [lo, hi] # keys are gamma and scenario type
+    return results_yadl
 
 # endregion
