@@ -1,8 +1,10 @@
 """Calculate Manski and entropy bounds using `causalboudingengine.scenarios`."""
 
 # region Initialisation
+
 import typing
 from causalboundingengine.scenarios import BinaryConf
+from causalboundingengine.algorithms.entropybounds import Entropybounds
 from src.figures import plot_entropy_bounds
 import numpy as np
 
@@ -29,7 +31,28 @@ def create_scenarios(data_dict: dict[str, typing.Any]) -> tuple:
 # endregion
 
 # region Calculate bounds
-def calculate_entropy_bounds(scenarios:tuple, true_theta: float = None) -> dict[float, float]:
+
+def entropy_ate(T, Y, theta: float) -> tuple[float, float]:
+    """
+    Create new calculation ATE for entropy bounds to fix construction pyx original package.
+
+    The original package only considers the situation of T==1 for constructing pyx. This function
+    considers both treated and untreated people.
+
+    Args:
+        T: Array determining if someone is treated or untreated.
+        Y: Array containing the observed outcomes for treated and untreated people.
+        Theta: entropy threshold to consider for constructing the bound
+
+    Returns:
+        Upper and lower entropy bound 
+    """
+    pyx = np.array([[np.mean((Y == y) & (T == t)) for t in (0, 1)] for y in (0, 1)]) #fix mistake package
+    lb1, ub1, _ = Entropybounds._ATE_optimization_cf(pyx, ub=theta, p=1, q=1)
+    lb0, ub0, _ = Entropybounds._ATE_optimization_cf(pyx, ub=theta, p=1, q=0)
+    return (lb1 - ub0, ub1 - lb0)
+
+def calculate_entropy_bounds(data_dict: dict[str, typing.Any], true_theta: float = None) -> dict[float, list[tuple[float, float]]]:
     """
     Calculate the entropy bounds for different theta's and store them in a dictionary.
 
@@ -43,14 +66,13 @@ def calculate_entropy_bounds(scenarios:tuple, true_theta: float = None) -> dict[
         the confounded and second the unconfounded case. 
     """
     entro_both = {}
-    for i in ([true_theta] if true_theta is not None else np.linspace(0.1, 1, 9, endpoint=False)): # make this arguments later (the theta range)
-        entropy_bounds_conf = scenarios[0].ATE.entropybounds(theta=i)
-        entropy_bounds_unconf = scenarios[1].ATE.entropybounds(theta=i)
+    for i in ([true_theta] if true_theta is not None else np.linspace(0, 1, 10, endpoint=False)): # make this arguments later (the theta range)
+        entropy_bounds_conf  = entropy_ate(data_dict["treatment_conf"], data_dict["employed_conf"], i)
+        entropy_bounds_unconf = entropy_ate(data_dict["treatment_unconf"], data_dict["employed_unconf"], i)
         entro_both[i] = [entropy_bounds_conf, entropy_bounds_unconf]
     return entro_both
 
-
-def calculate_manski_bounds(scenarios:tuple) -> tuple[tuple, tuple]:
+def calculate_manski_bounds(scenarios:tuple) -> tuple[tuple[float, float], tuple[float, float]]:
     """
     Calculate Manski bounds for the (un)confounded case using `.causalboundingengine.scenarios`.
     
@@ -93,8 +115,7 @@ def construct_entropy_bounds(data_dict: dict[str, typing.Any], true_theta: float
     Returns:
         None: figure is simply rendered by the :py:func:`.plot_entropy_bounds`.
     """
-    scens = create_scenarios(data_dict)
-    entro_bounds = calculate_entropy_bounds(scenarios=scens, true_theta=true_theta)
+    entro_bounds = calculate_entropy_bounds(data_dict=data_dict, true_theta=true_theta)
     plot_entropy_bounds(entro_bounds, data_dict["true_ate_conf"], data_dict["true_ate_unconf"])
 
 # endregioon

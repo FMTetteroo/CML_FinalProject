@@ -246,6 +246,4 @@ def plot_fig2_Yadl_replica(results_dict:dict[str, list[float]], true_ate: float,
 
 # endregion
 
-
-
 # endregion

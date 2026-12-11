@@ -31,7 +31,7 @@ DEFAULT_PARAMS = {"n_estimators":150,
                         "tree_method":"hist",
                         "n_jobs":1}
 
-GAMMA_RANGE = [1.0, 1.5] # , 3.0, 10, 32
+GAMMA_RANGE = [1.0, 1.5, 3.0, 10, 32]
 # endregion
 
 # region estimate Theta
