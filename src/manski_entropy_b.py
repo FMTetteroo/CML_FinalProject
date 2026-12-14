@@ -123,4 +123,4 @@ def construct_entropy_bounds(data_dict: dict[str, typing.Any], true_theta: float
 # function constructing both entropy and manksi bounds for graphing purposes i.e. final comparison
 # requires function for estimating theta based on synthetic data to determine which theta for entropy
 # note might not be necessary to include true theta in constructing cos that immediately plots the figure w bounds...
-# could do an iff statement that if true theta not none, dont do the plot fcn?
+# could do an if statement that if true theta not none, dont do the plot fcn?
