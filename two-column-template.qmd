@@ -1,0 +1,115 @@
+---
+title: "**Gaining confidence from confidence bounds:**"
+subtitle: Finding the treatment effect in a job training scheme under minimal assumptions
+author:
+  - name: "Franka Tetteroo | Causal Machine Learning Final Project | Hertie School"
+date: today
+date-format: "D MMMM YYYY"
+
+format:
+  pdf:
+    pdf-engine: xelatex          # needed for system 
+    documentclass: article
+    classoption: [twocolumn]
+    fontsize: 12pt
+    mainfont: "Times New Roman"
+    papersize: a4
+    geometry:
+      - top=2cm
+      - bottom=2cm
+      - left=2cm
+      - right=2cm
+      - columnsep=0.8cm
+    linestretch: 1.0
+    number-sections: true
+    colorlinks: true
+    toc: false
+    fig-pos: "htbp"
+    fig-width: 3.3              
+    fig-height: 2.6
+    fig-dpi: 300
+    code-block-bg: "#f5f5f5"
+    include-in-header:
+      text: |
+        \raggedbottom
+        % Wrap long code lines so they don't run out of the narrow column
+        \usepackage{fvextra}
+        \DefineVerbatimEnvironment{Highlighting}{Verbatim}{breaklines,breakanywhere,commandchars=\\\{\}}
+        % Slightly smaller code font so chunks fit the column
+        \RecustomVerbatimEnvironment{verbatim}{Verbatim}{fontsize=\small,breaklines}
+        % Balance the two columns on the last page
+        \usepackage{balance}
+        % Avoid isolated lines at column breaks
+        \widowpenalty=10000
+        \clubpenalty=10000
+        \usepackage{titling}
+        \postauthor{\end{tabular}\par\end{center}}
+        \predate{\begin{center}\vspace{-0.1em}\large}
+        \usepackage{longtable}
+        \usepackage{xpatch}
+        \makeatletter
+        \xpatchcmd{\longtable}{\if@twocolumn}{\iffalse}{}{}
+        \makeatother
+
+execute:
+  echo: true
+  warning: false
+  message: false
+
+# editor:
+#   render-on-save: true
+---
+# Why consider confidence bounds?
+Causal inference relies on a broad set of assumptions to support its findings, like SUTVA, independence, and monotonicity. But what if we are not comfortable making these assumptions for our data? Observational data, for instance, often contains unobserved confounding and selection bias that could strongly influence statistical results.
+
+Partial identification seeks to extract useful information about parameters and treatment effects when criteria for point-wise estimation are not credibly fulfilled. Tamer (2010) describes this as deviating from the 'all-or-nothing attitude' prevalent across statistics, econometrics and related sciences.
+
+Confidence bounds are a prominent tool within partial identification. These are constructed under minimal assumptions and constitute an interval containing the true average treatment effect. The bounds contain an inherent tension between restricting the number of assumptions and the need for informative output. If we under-assume, bounds remain obscure on the direction and size of the effect. If we over-assume, we harm the strength of our analysis as the data simply cannot support the claims.
+
+# General bound construction
+Manski laid the foundation of confidence bounds by considering the worst- and best-case scenario for the difference in effect size between treated and untreated observations (Manski, 1990).
+
+The lower bound (worst case) is where the effect of being untreated and being treated are close together, meaning treatment has little impact on the observed/potential outcome. We obtain this lower bound by subtracting the upper bound of Y0 from the lower bound of $Y(1)$.
+
+The upper bound is the exact opposite: ‘In the best-case scenario, what is the greatest difference in effect size for treated and untreated people?’. We hence subtract the lower bound on Y0 from the upper bound Y1. See figure 1. 
+In the real world we cannot observe the lower and higher bounds on Y0 and Y1 as they consist of unseen potential outcomes. E.g. the lower bound on $Y(0)$ is $E[Y(0) | Z = 1, X]$. The next three methods introduce different ways to estimate these bounds each with their own set and type of assumptions.
+
+![Illustration of lower vs upper bound construction for confidence bounds.](bound_explanation.png)
+
+# Case study
+
+|Variable|Purpose|Distribution|
+|---|---|---|
+|Education level|Observed covariate|Normal|
+|Motivation|Unobserved confounder|Binomial|
+|Training|Treatment|Binomial|
+|Employed|Outcome|Binomial|
+
+```{python}
+x = 3
+y = 5
+
+print(x + y)
+```
+
+## A figure spanning both columns
+
+
+
+```{python}
+```
+
+# Results
+
+Inline code places computed values in the text: the average fuel efficiency.
+
+# Discussion
+
+Continue writing here.
+
+\balance
+
+# References {.unnumbered}
+
+::: {#refs}
+:::
