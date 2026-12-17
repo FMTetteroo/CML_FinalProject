@@ -202,6 +202,40 @@ def plot_entropy_bounds(entro_results:dict[float, list[float]], ate_conf: float,
     fig.add_hline(ate_conf, line_dash = "dot", annotation_text= f"True ATE Confounding: {ate_conf:.2f}", annotation_position = "top right")
     fig.show()
 
+
+import matplotlib.pyplot as plt
+from matplotlib.figure import Figure
+
+
+def plot_entropy_bounds2(entro_results: dict[float, list[list[float]]],
+                        ate_conf: float, ate_unconf: float,
+                        figsize: tuple[float, float] = (8, 4)) -> Figure:
+    """entro_results[theta] = [[conf_lower, conf_upper], [unconf_lower, unconf_upper]]"""
+    thetas = list(entro_results)
+    fig, ax = plt.subplots(figsize=figsize)
+
+    for label, (i, j), colour in [("Confounding Lower", (0, 0), "crimson"),
+                                  ("Confounding Upper", (0, 1), "darkorange"),
+                                  ("No Confounding Lower", (1, 0), "lightblue"),
+                                  ("No Confounding Upper", (1, 1), "darkblue")]:
+        ax.plot(thetas, [v[i][j] for v in entro_results.values()],
+                color=colour, marker="o", markersize=4, label=label)
+
+    # Higher ATE label goes above its line, lower one below, so they never overlap
+    ates = [(ate_unconf, "--", "No Confounding"), (ate_conf, ":", "Confounding")]
+    for k, (y, style, name) in enumerate(sorted(ates, reverse=True)):
+        ax.axhline(y, color="black", linestyle=style, linewidth=1)
+        ax.annotate(f"True ATE {name}: {y:.2f}", xy=(1, y), xycoords=ax.get_yaxis_transform(),
+                    xytext=(-4, 4 if k == 0 else -4), textcoords="offset points",
+                    ha="right", va="bottom" if k == 0 else "top", fontsize=9)
+
+    ax.set(xticks=thetas, xlabel="Theta", ylabel="Bound value")
+    ax.set_title("Entropy Bounds under Confounding and No Confounding for different theta's.", fontsize = 14,
+    fontdict = FONT_INSTRUCTIONS)
+    ax.legend(loc="center left", bbox_to_anchor=(1.02, 0.5), frameon=False)
+    ax.grid(True, linestyle=':', alpha=0.6)
+    fig.tight_layout()
+
 # endregion
 
 # region fig 2 Yadl repl 

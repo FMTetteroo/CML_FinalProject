@@ -18,7 +18,7 @@ INDEX_NAMES_CT = {0: "Treatment = 0 (C)", 1: "Treatment = 1 (T)"}
 def sigmoid(t:float):
     return 1 / (1 + np.exp(-t))
 
-def create_data2(n: int = 1000, beta_u: float = 3, seed: int = 42) -> dict:
+def create_data(n: int, beta_u:float, seed: int = 42) -> dict:
     rng = np.random.default_rng(seed)
     covars = rng.normal(size=(n, 2))                 # observed covariates
     unobs_confounder = rng.binomial(1, 0.3, n)                 # motivation (unobserved)
@@ -39,6 +39,7 @@ def create_data2(n: int = 1000, beta_u: float = 3, seed: int = 42) -> dict:
             return sigmoid(-0.3 + 0.8 * t + 0.5 * covars[:, 0])
 
     return {
+        "X": covars,
         "motivation": unobs_confounder,
         "treatment_conf": T_conf,
         "treatment_unconf": T_unconf,
@@ -47,33 +48,6 @@ def create_data2(n: int = 1000, beta_u: float = 3, seed: int = 42) -> dict:
         "true_ate_conf":   np.mean(potential_outcomes(1)   - potential_outcomes(0)),
         "true_ate_unconf": np.mean(potential_outcomes(1, confound_bool=False) - potential_outcomes(0, confound_bool=False)),
     }
-
-def create_data(covars:typing.Any, n:int = 1000, beta_u:float= 0.8) -> dict[str, typing.Any]:
-    """Generate distributions for outcome, treatment, and (unobserved) covariates."""
-    data = {}
-    rng = np.random.default_rng(42)
-
-    motivation = rng.binomial(1, 0.5, n)              # unobserved confounder
-
-    data["e_conf"] = sigmoid(0.6 - covars[:, 0] - 0.4 * covars[:, 1] + beta_u * (motivation + 0.3))
-    data["e_unconf"] = sigmoid(0.6 - covars[:, 0] - 0.4 * covars[:, 1] + beta_u * 0)
-
-    data["treatment_conf"] = rng.binomial(1, data["e_conf"])
-    data["treatment_unconf"] = rng.binomial(1, data["e_unconf"])
-
-    def potential_outcomes(treatment_level:int, confound_bool:bool = True) -> list[float]:
-        if confound_bool:
-            return sigmoid(-0.3 + 0.8 * treatment_level + 0.5 * covars[:, 0] + 0.7 * motivation)
-        else:
-            return sigmoid(-0.3 + 0.8 * treatment_level + 0.5 * covars[:, 0])
-
-    data["employed_conf"] = rng.binomial(1, potential_outcomes(data["treatment_conf"]))                                   # outcome
-    data["employed_unconf"] = rng.binomial(1, potential_outcomes(data["treatment_unconf"], confound_bool=False))                                   # outcome
-    data["true_ate_conf"] = np.mean(potential_outcomes(1) - potential_outcomes(0)) #potential outcome for all people if treated or untreated 
-    data["true_ate_unconf"] = np.mean(potential_outcomes(1,confound_bool=False) - potential_outcomes(0, confound_bool=False)) #potential outcome for all people if treated or untreated 
-    data["gamma_true"] = np.exp(beta_u)
-
-    return data
 
 # endregion
 

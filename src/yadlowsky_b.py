@@ -22,6 +22,7 @@ import xgboost as xgb
 from causalboundingengine.algorithms.algorithm import Algorithm  # type: ignore[typeMissingStubs]
 from causalboundingengine.scenarios import BinaryConf
 from scipy.stats import norm  # type: ignore[typeMissingStubs]
+from src.figures import plot_fig2_Yadl_replica
 
 DEFAULT_PARAMS = {"n_estimators":150, 
                         "max_depth":2,
@@ -31,7 +32,7 @@ DEFAULT_PARAMS = {"n_estimators":150,
                         "tree_method":"hist",
                         "n_jobs":1}
 
-GAMMA_RANGE = [1.0, 1.5, 3.0, 10, 32]
+GAMMA_RANGE = [1.0, 1.5, 5, 10]
 # endregion
 
 # region estimate Theta
@@ -212,17 +213,33 @@ def create_yadlowski_scenarios(data_dict:dict[str, typing.Any]) -> tuple[Yadlows
     yadl_unconf = YadlowskyConf(data_dict["treatment_unconf"], data_dict["employed_unconf"])
     return (yadl_conf, yadl_unconf)
 
-def construct_yadlowski_bounds(GAMMA_TRUE: float, data_dict:dict[str, typing.Any], covars) -> dict[tuple[float | int,  str], list[float, float]]:
+def calculate_yadlowski_bounds(beta_u: float, data_dict:dict[str, typing.Any]) -> dict[tuple[float | int,  str], list[float, float]]:
     """
     Constructing yadlowski bounds 
     """
     yadl_scenarios = create_yadlowski_scenarios(data_dict=data_dict)
+    covars = data_dict["X"]
     results_yadl = {}
     types = ["Conf", "Unconf"]
+    GAMMA_RANGE_EXP = bisect.insort(GAMMA_RANGE, np.exp(beta_u))
     for scen, scen_type in zip(yadl_scenarios, types):
         for g in GAMMA_RANGE:
             lo, hi = scen.ATE.yadlowsky(covariates=covars, gamma=g)
             results_yadl[(g, scen_type)] = [lo, hi] # keys are gamma and scenario type
     return results_yadl
+
+
+def construct_yadlowski_bounds(beta_u:float, data_dict) -> None:
+    """
+    Combine the calculation and plotting functions of Yadlowski Bounds to present results in pdf.
+    """
+    res_yadl = calculate_yadlowski_bounds(beta_u, data_dict)
+
+    # separate results for confounding and unconfounding situation for plotting purposes:
+    results_yadl_conf = {k[0]: res_yadl[k] for k in res_yadl.keys() if "Conf" in k[1]}
+    results_yadl_unconf = {k[0]: res_yadl[k] for k in res_yadl.keys() if "Conf" not in k[1]}
+
+    plot_fig2_Yadl_replica(results_dict=results_yadl_conf, true_ate= data_dict["true_ate_conf"])
+    plot_fig2_Yadl_replica(results_dict=results_yadl_unconf, true_ate= data_dict["true_ate_unconf"], type_scen="Unconfounding")
 
 # endregion

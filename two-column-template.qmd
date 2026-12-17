@@ -8,10 +8,10 @@ date-format: "D MMMM YYYY"
 
 format:
   pdf:
-    pdf-engine: xelatex          # needed for system 
+    pdf-engine: xelatex
     documentclass: article
     classoption: [twocolumn]
-    fontsize: 12pt
+    fontsize: 11pt
     mainfont: "Times New Roman"
     papersize: a4
     geometry:
@@ -67,7 +67,7 @@ Partial identification seeks to extract useful information about parameters and 
 Confidence bounds are a prominent tool within partial identification. These are constructed under minimal assumptions and constitute an interval containing the true average treatment effect. The bounds contain an inherent tension between restricting the number of assumptions and the need for informative output. If we under-assume, bounds remain obscure on the direction and size of the effect. If we over-assume, we harm the strength of our analysis as the data simply cannot support the claims.
 
 # General bound construction
-Manski laid the foundation of confidence bounds by considering the worst- and best-case scenario for the difference in effect size between treated and untreated observations (Manski, 1990).
+Manski was foundational for confidence bounds by considering the worst- and best-case scenario for the difference in effect size between treated and untreated observations (Manski, 1990).
 
 The lower bound (worst case) is where the effect of being untreated and being treated are close together, meaning treatment has little impact on the observed/potential outcome. We obtain this lower bound by subtracting the upper bound of Y0 from the lower bound of $Y(1)$.
 
@@ -78,6 +78,9 @@ In the real world we cannot observe the lower and higher bounds on Y0 and Y1 as 
 
 # Case study
 
+A job training programme provides the real-world application on which various bound methods are applied. We want to figure out if training (treatment) succeeds in 
+helping more people find a job (outcome). Two synthetic datasets are constructed to illustrate the use of confidence bounds: one with no confounding and one with strong confounding due to motivation. 
+
 |Variable|Purpose|Distribution|
 |---|---|---|
 |Education level|Observed covariate|Normal|
@@ -86,28 +89,103 @@ In the real world we cannot observe the lower and higher bounds on Y0 and Y1 as 
 |Employed|Outcome|Binomial|
 
 ```{python}
-x = 3
-y = 5
+from src.utils import create_data, summary_data_gen
+from src.figures import plot_compare_bounds, plot_fig2_Yadl_replica
+from src.manski_entropy_b import construct_entropy_bounds
+from src.yadlowsky_b import construct_yadlowski_bounds
 
-print(x + y)
+n_participants, beta_u = 1000, 3
+obs_data = create_data(n = n_participants, beta_u=beta_u)
+summary_data_gen(obs_data, n_participants)
 ```
 
-## A figure spanning both columns
+# Manski Bounds
 
+Manski bounds are considered the most honest as they require the least number of assumptions. Manski reduces the estimation of confidence bounds to assuming the worst [best] possible values for the worst [best] case situation. In the context of binary outcomes $[0,1]$, the lowest possible bounds for $Y(0)$ and $Y(1)$ are simply 0 and the highest possible bounds for Y0 and Y1 are 1. The effectiveness of this strategy becomes apparent when looking at the formulation of the bounds on $Y(1)$ per illustration:
+$$
+\begin{gathered}
+Y^-_1 = E[Y(1) | X, Z = 1] * P(X=1) \\
++ E[Y(1) | X, Z = 0] * P(Z=0)
+\end{gathered}
+$$
 
+Remember that the lower bound on $Y(1)$ is part of the worst-case scenario. Manski estimates the unseen potential outcome (highlighted) using the worst possible value, which, in the binary case, means zero; if untreated people were treated, the effect would be null!
+$$ 
+Y^-_1 = E[Y(1) | X, Z = 1]*P(X=1) + 0 * P(Z=0)
+$$
+
+For the upper bound on $Y(1)$, we assume the best possible value of 1 for the best-case scenario: if untreated people were treated, the effect would be the maximum!
+$$
+Y^+_1 = E[Y(1) | X, Z = 1] *P(X=1) + 1 * P(Z=0)
+$$
+
+This strategy produces a width of 1 for the overall confidence bound. The width is determined as follows: $(Y_1 ^+ - Y_1 ^ -) * P (z = 0) + (Y_0 ^+ - Y_0 ^ -) * P (z = 1)$. Essentially this means ‘How big is the effect of receiving treatment for untreated people?’ and ‘How big is the effect of not receiving treatment for treated people?’. Under binary outcomes, $Y_1 ^-$ and $Y_0^-$ are de facto both zero, whilst $Y_1^+$ and $Y_0^+$ equal 1. The width therefore reduces to the sum of the probabilities of being either treated or untreated, which is 1 by mathematical definition: $(1-0) * P(z = 0) + (1-0) * P(z = 1)$.
+
+This seems great news for constructing tight bounds. But, Manski points out that identical bounds on Y0 and Y1 produce a confidence interval containing zero, thus rendering us unable to identify the sign of the treatment effect.
+
+# Entropy Bounds
+
+Entropy bounds essentially reflect the trade-off between assuming a stronger unobserved confounder through its entropy and the tightness of your confidence bounds (Jiang et al., 2023). When one enforces entropy to be below the entropy threshold, the method produces tighter bounds than the Tian-Pearl bounds (Ibid., fig 4 on p.9). 
+
+Entropy bounds are constructed through a min/max optimalisation process with a constraint on the entropy of the unobserved confounder, see eq. x. Therefore, the confounder’s entropy must remain equal or below the entropy threshold ($\theta$), which represents the minimum value of mutual information $I(Y_x;X)$. The method enforces the degree to which an exterior factor explains the potential outcomes.
+
+$$
+\begin{gathered}
+LB/UB = min/max (\sum_{j}b_{pj}P(x_j)) \\
+s.t. \sum_{i, j}{b_{ij}P(x_j)} = 1; b_{iq}P(x_q)=P(y_i, x_q) \forall i; \\ 0\le b_{ij} \le1 \forall i, j; \\
+\sum_{i, j}{b_{ij}P(x_j)} log(\frac{b_{ij}}{\sum_{k}b_{ik}P(x_k)}) \le \theta
+\end{gathered}
+$$
+
+Theta is either assumed based on expert knowledge or estimated using the observational distributions $P(X)$ i.e. (treatment propensity) and $P(Y|X)$. In the latter case, the distribution type directly impacts the size of theta and hence also its ability to enforce tighter bounds. This is especially true for $P(X)$: The distribution of a binary X has a greater likelihood of producing values close to .5 compared to a distribution for an X with 10 possible values. When P(X) is .5 and $P(Y|X)$ is close to 0 or 1, the entropy threshold becomes high, and the entropy bounds tend to be tighter than Tian-Pearl bounds (Ibid., p.9).
+
+Back to the eq. x: it finds parameters $b_ij$, which represent the unobserved conditional probabilities $P(Y|X)$. When $P(Y|X)$ equals 1 the effect is the biggest, if it equals zero, the effect is smallest. The lower (upper) bound then informs us what the minimum (maximum) effect is based on the minimal (maximal) sum of conditional probability $P(Y|X)$ times treatment propensity whilst the entropy of $b_ij$ must remain below the entropy threshold.
+
+A new assumption is introduced during the pursuit towards tighter confidence bounds, namely the strength of entropy (theta). Although the authors introduce a method for computing the entropy constraint, the experiments using observational data derive the relevant confounder and theta from their judgement. They also do not provide any guidelines on experimenting with different theta’s when the choice might not be obvious or even measured. Since the choice of theta has major implications for the tightness of the bounds, researchers should critically inspect the effect of their assumed theta. One could even wonder whether an additional assumption is worth it, as the bounds work best when the confounder has little impact ($\theta: [0, 0.1]$) on the treatment and outcome.
 
 ```{python}
+construct_entropy_bounds(obs_data)
 ```
 
-# Results
+# Yadlowski Bounds
 
-Inline code places computed values in the text: the average fuel efficiency.
+Yadlowki et al. (2022) bounds combine partial identification with double machine learning to construct even tighter bounds. They introduce the parameter selection bias, denoted gamma, to constrain the impact of unobserved confounding on treatment assignment.
+This explanation takes a top-down approach, dissecting the bound formulation into its components. The lower bound ($\tau^-$, eq. x) is the difference between $\mu^-_1 - \mu_0^+$. This should look familiar; it is the equivalent of Manski’s $Y(1)^- - Y(0)^+$! 
 
-# Discussion
+$$
+\tau^{-} = \mu^{-}_1 - \mu^{+}_0  \hspace{0.1cm} where \hspace{0.1cm}
+\left\{ \begin{array}{cl}
+\mu^{-}_1 & = \mathbb{E}[\mu^{-}_1 (x)] = \mathbb{E}[ZY(1) + (1-Z)\theta_1(x)]  \\
+\mu^{+}_0 & = \mathbb{E}[\mu^{+}_0 (x)] = \mathbb{E}[(1 - Z)Y(0) + Z\theta_0(x)]
+\end{array} \right\}
+$$
 
-Continue writing here.
+The estimation of $\mu$, however, is more complicated than Manski’s approach. Notice nevertheless how mu is constructed similarly to Manski’s notation, namely the average over the observed effect and its unobserved counterfactual (theta). Unlike Manski however, Yadlowski et al. estimate theta instead of assuming the worst possible value.
 
-\balance
+$$
+\hat{\mu}^{-}_1 = \frac{1}{n} \sum_{k=1}^{K} \sum_{i \in \mathcal{I}_k}
+$$
+
+The first term is simply treatment assignment multiplied by the observed potential outcome. The $\mu_0$ equivalent would be $(1-Z_i) * Y_i$ here, but we will stick to $\mu_1$ throughout this explanation. 
+
+Like Manski, we want to account for the treatment effect amongst untreated had they been treated. This requires $\Gamma$ and $\theta_1$.
+Yadlowski bounds introduce parameter selection bias (gamma), which limits how much an unobserved confounder U can alter the odds of treatment assignment. So, if two people have identical observed covariates, how much do we assume the unobserved covariates (U) to influence their treatment assignment (selection)? If $\Gamma$ equals 1, the estimate reverts back to the Augmented Inverse Probability Weighting (AIPW), and we do not account for any unobserved confounding. As gamma increases and more confounding is assumed, the Yadlowski bounds widen to reflect our diminishing certainty of the actual effect.
+
+$\theta_1$, in turn, represents the conditional unobserved outcome for untreated people $E[Y(1) |X, Z=0]$. We learn these thetas from the observed outcomes amongst the treated (hence a subscript of 1) and observed covariates. The authors estimate lower bound $\theta_1$ using a convex loss problem (eq. 17-20) with the object of minimizing the difference between y and theta; if the residuals are negative, multiply them by gamma, otherwise just use the residual. Negative residuals are thus punished more harshly to counter the expected effect of confounders “up-weighting positive residuals” (Ibid., p.9).
+
+**What should you remember?** We are estimating theta based on the observed potential outcomes amongst the treated $[Y(1) | Z= 1, X]$. to construct a suitable unobserved potential outcome based on covariates and the selection bias i.e. $[Y(1) | Z= 0, X]$.
+
+The final component of $\mu_1$ is essentially an inheritance from double ML to ensure asymptotic normality and hence swift convergence. The numerator includes $\psi$, i.e. the objective function of $\theta$'s' minimization problem, and $\hat{e}_0$ i.e. the propensity of being untreated. The denominator multiplies parameter nu (irrelevant for understanding the confidence bound itself) with the treatment propensity $(\hat{e}_1)$.
+
+The two summing properties complete our $\mu_1$ puzzle. All $\mu$’s and hence all lower and upper bounds are estimated across multiple folds of the observational data to prevent overfitting and construct a robust estimator. K in eq. 29 refers to the number of folds and ‘i’ to the individuals within said fold. Consequently, parameters like $\theta$, $\psi$, and treatment propensity are all estimated for individual folds. 
+
+Now that we understand how $\mu_1^-$ and $\tau^-$ are constructed, what do they tell us? In a nutshell, $\mu_1^-$ gives us the lowest average potential outcome for receiving treatment based on both the treated (observed $Y(1)$) and untreated (estimated $\theta$) in the sample across folds and given our selection bias. The lower bound $\tau^-$ tells us the overall minimum treatment effect given our assumed selection bias ($\Gamma$).
+
+Like the entropy threshold, the assumed selection bias carries significant implications for the final bounds’ width. There is again no silver bullet for choosing the right $\Gamma$, so considering a wide array seems the most robust approach to ascertain the parameters’ impact for a specific dataset.
+
+```{python}
+construct_yadlowski_bounds(beta_u, obs_data)
+```
 
 # References {.unnumbered}
 
