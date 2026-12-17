@@ -25,8 +25,8 @@ format:
     colorlinks: true
     toc: false
     fig-pos: "htbp"
-    fig-width: 3.5              
-    fig-height: 2.8
+    fig-width: 3.7              
+    fig-height: 3.0
     fig-dpi: 300
     code-block-bg: "#f5f5f5"
     include-in-header:
@@ -78,8 +78,7 @@ In the real world we cannot observe the lower and higher bounds on Y0 and Y1 as 
 
 # Case study
 
-A job training programme provides the real-world application on which various bound methods are applied. We want to figure out if training (treatment) succeeds in 
-helping more people find a job (outcome). Two synthetic datasets are constructed to illustrate the use of confidence bounds: one with no confounding and one with strong confounding due to motivation (see table 2 and 3). 
+A job training programme provides the real-world application on which various bound methods are applied. We want to figure out if training (treatment) succeeds in helping more people find a job (outcome). Two synthetic datasets are constructed to illustrate the use of confidence bounds: one with no confounding and one with strong confounding due to motivation, see table 2 and 3. 
 
 |Variable|Purpose|Distribution|
 |---|---|---|
@@ -131,7 +130,6 @@ This seems great news for constructing tight bounds. But, Manski points out that
 Entropy bounds essentially reflect the trade-off between assuming a stronger unobserved confounder through its entropy and the tightness of your confidence bounds (Jiang et al., 2023). When one enforces entropy to be below the entropy threshold, the method produces tighter bounds than the Tian-Pearl bounds (Ibid., fig 4 on p.9). 
 
 Entropy bounds are constructed through a min/max optimalisation process with entropy constraint ($\theta$), which is the upper bound on the entropy of the unobserved confounder, see eq. 4. The method enforces the degree to which an exterior factor explains the potential outcomes.
-
 $$
 \begin{gathered}
 LB/UB = min/max (\sum_{j}b_{pj}P(x_j)) \\
@@ -146,18 +144,19 @@ The authors' desire to create tighter bounds than those produce by the Tian-Pear
 
 It is important not to confuse the entropy threshold with $\theta$. A good way of thinking about the two concepts is as follows: consider $\theta$ as exogenous constraint values for which you can calculate multiple bounds. When working with syntethic data, you can even calculate the entropy of your confounder to check the acutal fitting constraint. The threshold then is something you estimate with the distributions to check if your constraint value is high or low enough to creater tigher bounds than the Tian-Pearl method. If your threshold is higher than the constraint $\theta$, you can create tighter bounds.
 
-Back to the @eq-4: it finds parameters $b_ij$, which represent the unobserved conditional probabilities $P(Y|X)$. When $P(Y|X)$ equals 1 the effect is the biggest, if it equals zero, the effect is smallest. The lower (upper) bound then informs us what the minimum (maximum) effect is based on the minimal (maximal) sum of conditional probability $P(Y|X)$ times treatment propensity whilst the entropy of $b_ij$ must remain below the entropy threshold.
+Back to @eq-4: it finds parameters $b_ij$, which represent the unobserved conditional probabilities $P(Y|X)$. When $P(Y|X)$ equals 1 the effect is the biggest, if it equals zero, the effect is smallest. The lower (upper) bound then informs us what the minimum (maximum) effect is based on the minimal (maximal) sum of conditional probability $P(Y|X)$ times treatment propensity whilst the entropy of $b_ij$ must remain below the entropy threshold.
 
 A new assumption is introduced during the pursuit towards tighter confidence bounds, namely the strength of entropy (theta). Although the authors introduce a method for computing the entropy constraint, the experiments using observational data derive the relevant confounder and theta from their judgement. They also do not provide any guidelines on experimenting with different theta’s when the choice might not be obvious or even measured. Since the choice of theta has major implications for the tightness of the bounds, researchers should critically inspect the effect of their assumed theta. One could even wonder whether an additional assumption is worth it, as the bounds work best when the confounder has little impact ($\theta: [0, 0.1]$) on the treatment and outcome.
 
+## Implementation analysis
 ```{python}
 construct_entropy_bounds(obs_data)
 ```
 
 The entropy bounds are unable to inform us on the direction of size of the actual ATE for both the confounded
-and unconfounded case. Three main reasons apply: Firstly, the entropy of the confounding variables is purposefully very strong, namely .6 for a binomial distribution with .3 chance of being motivated. The entropy threshold likely lies under this constraint and hence this method is unable to produce tighter bounds. With an actual entropy of .6, we should regard the bounds constructed under lower values of theta more as assumption checks than interpretable confidence bounds on the ATE.
+and unconfounded case. Three main reasons apply: Firstly, the entropy of the confounding variables is purposefully very strong, namely .62 for a binomial distribution with .3 chance of being motivated. The entropy threshold likely lies under this constraint and hence this method is unable to produce tighter bounds. With an actual entropy of .6, we should regard the bounds constructed under lower values of theta more as assumption checks than interpretable confidence bounds on the ATE.
 
-Secondly, this method performs better when treatment propensity lies around .5 (Ibid., p.8). However in this synthetic data, treatment has been pushed to its extremes, thus creating tougher circumstances for the method to construct tighter bounds. 
+Secondly, this method performs better when treatment propensity lies around .5 (Ibid., p.8). The data generating proces however pushed treatment to its extremes, thus creating tougher circumstances for the method to construct tighter bounds. 
 All in all, this seems to support the authors' assertion at the beginning of their paper that entropy bounds are particularly
 interesting when the expected power of a confounder is low and the entropy constraint lies safely under the entropy threshold.
 
@@ -171,10 +170,10 @@ This explanation takes a top-down approach, dissecting the bound formulation int
 $$
 \begin{gathered}
 \tau^{-} = \mu^{-}_1 - \mu^{+}_0  \hspace{0.1cm} where \\
-\left\{ \begin{array}{cl}
+\left\{\begin{array}{cl}
 \mu^{-}_1 & = \mathbb{E}[\mu^{-}_1 (x)] = \mathbb{E}[ZY(1) + (1-Z)\theta_1(x)]  \\
 \mu^{+}_0 & = \mathbb{E}[\mu^{+}_0 (x)] = \mathbb{E}[(1 - Z)Y(0) + Z\theta_0(x)]
-\end{array} \right\}
+\end{array}\right\}
 \end{gathered}
 $$ {#eq-5}
 
@@ -187,7 +186,7 @@ $$ {#eq-6}
 The first term is simply treatment assignment multiplied by the observed potential outcome. The $\mu_0$ equivalent would be $(1-Z_i) * Y_i$ here, but we will stick to $\mu_1$ throughout this explanation. 
 
 Like Manski, we want to account for the treatment effect amongst untreated had they been treated. This requires $\Gamma$ and $\theta_1$.
-Yadlowski bounds introduce parameter selection bias (gamma), which limits how much an unobserved confounder U can alter the odds of treatment assignment. So, if two people have identical observed covariates, how much do we assume the unobserved covariates (U) to influence their treatment assignment (selection)? If $\Gamma$ equals 1, the estimate reverts back to the Augmented Inverse Probability Weighting (AIPW), and we do not account for any unobserved confounding. As gamma increases and more confounding is assumed, the Yadlowski bounds widen to reflect our diminishing certainty of the actual effect.
+Yadlowski bounds introduce parameter selection bias ($\Gamma$), which limits how much an unobserved confounder U can alter the odds of treatment assignment. So, if two people have identical observed covariates, how much do we assume the unobserved covariates (U) to influence their treatment assignment (selection)? If $\Gamma$ equals 1, the estimate reverts back to the Augmented Inverse Probability Weighting (AIPW), and we do not account for any unobserved confounding. As gamma increases and more confounding is assumed, the Yadlowski bounds widen to reflect our diminishing certainty of the actual effect.
 
 $\theta_1$, in turn, represents the conditional unobserved outcome for untreated people $E[Y(1) |X, Z=0]$. We learn these thetas from the observed outcomes amongst the treated (hence a subscript of 1) and observed covariates. The authors estimate lower bound $\theta_1$ using a convex loss problem (eq. 17-20) with the object of minimizing the difference between y and theta; if the residuals are negative, multiply them by gamma, otherwise just use the residual. Negative residuals are thus punished more harshly to counter the expected effect of confounders “up-weighting positive residuals” (Ibid., p.9).
 
@@ -201,16 +200,23 @@ Now that we understand how $\mu_1^-$ and $\tau^-$ are constructed, what do they 
 
 Like the entropy threshold, the assumed selection bias carries significant implications for the final bounds’ width. There is again no silver bullet for choosing the right $\Gamma$, so considering a wide array seems the most robust approach to ascertain the parameters’ impact for a specific dataset.
 
+## Implementation analysis
 ```{python}
 construct_yadlowski_bounds(beta_u, obs_data)
 ```
 
+The Yadlowski bounds do show a significant difference between the two scenarios. When $\Gamma$ equals zero, meaning the method expects no effect of confounding, the no confounding case approaches the true ATE considerable better than the confounded case. The remaining divergence might stem from estimation error rather than identification error during the estimation of theta, the propensity scores, and nu per fold. Furthermore, the bounds remain more centred in the no confounding case e.g. within $[-0.6, 0.6]$ compared to within $[-0.4, 0.8]$. This imbalance could suggest confounding at play, which is nice considering the bounds themselves are uninformative on the direction or size of the ATE. 
+
+The actual gamma lies at 20 ($exp^3$), which leaves significant room for disparaging odds of treatment for individuals with the same covariate values. The figures also re-emphasize the importance of considering a wide array of $\Gamma$’s when dealing with observational data as the bound’s informativeness shifts considerably. 
 
 # Comparing bounds
 
 
 # Conclusion
 
+# Declaration on the use of AI
+
+AI has been used to generate code for the construction of Yadlowski bounds, tables 2 & 3, and general bug fixing e.g. changing the format of this file. No AI was used in the writing process or argument construction throughout this project.
 
 # References
 
