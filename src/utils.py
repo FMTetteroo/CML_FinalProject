@@ -6,9 +6,9 @@ import typing
 
 import numpy as np
 import pandas as pd   
-from IPython.display import display_html 
+from IPython.display import display, Markdown
 
-COL_NAMES_CT = {0: "Y=0", 1: "Y=1"}
+COL_NAMES_CT = {0: "Y=0", 1: "Y=1", 2: "sth"}
 INDEX_NAMES_CT = {0: "Treatment = 0 (C)", 1: "Treatment = 1 (T)"}
 
 # endregion
@@ -18,7 +18,7 @@ INDEX_NAMES_CT = {0: "Treatment = 0 (C)", 1: "Treatment = 1 (T)"}
 def sigmoid(t:float):
     return 1 / (1 + np.exp(-t))
 
-def create_data(n: int, beta_u:float, seed: int = 42) -> dict:
+def create_data(n: int, beta_u:float, seed: int = 33) -> dict:
     rng = np.random.default_rng(seed)
     covars = rng.normal(size=(n, 2))                 # observed covariates
     unobs_confounder = rng.binomial(1, 0.3, n)                 # motivation (unobserved)
@@ -34,9 +34,9 @@ def create_data(n: int, beta_u:float, seed: int = 42) -> dict:
     # Outcome
     def potential_outcomes(t:int, confound_bool:bool = True) -> list[float]:
         if confound_bool:
-            return sigmoid(-0.3 + 0.8 * t + 0.5 * covars[:, 0] + beta_u * Uc)
+            return sigmoid(-0.3 + 0.8 * t + 0.5 * covars[:, 0] + 0.2 * covars[:, 1] + beta_u * Uc)
         else:
-            return sigmoid(-0.3 + 0.8 * t + 0.5 * covars[:, 0])
+            return sigmoid(-0.3 + 0.8 * t + 0.5 * covars[:, 0] + 0.2 * covars[:, 1])
 
     return {
         "X": covars,
@@ -53,20 +53,15 @@ def create_data(n: int, beta_u:float, seed: int = 42) -> dict:
 
 # region Summary statistics
 
-def summary_data_gen(data_gen: dict[str, float | int], n_partic: int):
+def summary_data_gen(data_gen: dict) -> None:
     """Create contingency table and summary statistics of generated data."""
-
-    #print(f"Dataset: {n_partic} simulated participants for both the confounding and no confounding setting.")
-    print(f"True ATE in No Confounding case: {data_gen["true_ate_unconf"]:.4f}")
-    print(f"True ATE in Unobserved Confounded case: {data_gen["true_ate_conf"]:.4f}")
-
-    table_c = pd.crosstab(data_gen["treatment_conf"], data_gen["employed_conf"], margins = True, margins_name = "Total", colnames=["Confounded Setting"], rownames=[""]).rename(columns = COL_NAMES_CT, index = INDEX_NAMES_CT)
-    table_uc = pd.crosstab(data_gen["treatment_unconf"], data_gen["employed_unconf"], margins = True, margins_name="Total", colnames=["No Confounding Setting"], rownames=[""]).rename(columns = COL_NAMES_CT, index = INDEX_NAMES_CT)
-    table_c.index.name = None # Slimmer table
-    table_uc.index.name = None
-
-    df1_styler = table_c.style.set_table_attributes("style='display:inline'")
-    df2_styler = table_uc.style.set_table_attributes("style='display:inline'")
-    display_html(df1_styler._repr_html_()+f"{' ':>50}"+df2_styler._repr_html_(), raw=True)
+    for suffix, title in [("conf", "Confounded setting"), ("unconf", "No confounding setting")]:
+        table = pd.crosstab(data_gen[f"treatment_{suffix}"], data_gen[f"employed_{suffix}"],
+                            margins=True, margins_name="Total"
+                            ).rename(columns=COL_NAMES_CT, index=INDEX_NAMES_CT)
+        lines = [["", *table.columns], *[[i, *r] for i, r in zip(table.index, table.values)]]
+        lines.insert(1, ["---"] * len(lines[0]))   # header separator row
+        md = "\n".join("| " + " | ".join(map(str, row)) + " |" for row in lines)
+        display(Markdown(f"{md}\n\n: {title}\n"))
 
 # endregion

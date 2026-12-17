@@ -188,36 +188,28 @@ def plot_density_treatment(data) -> None:
 
 # region Entropy Bound 
 
-def plot_entropy_bounds(entro_results:dict[float, list[float]], ate_conf: float, ate_unconf: float) -> None:
-    x_vals_plot = [i for i in entro_results.keys()]
-    fig = go.Figure(data = [go.Scatter(x = x_vals_plot, y= [i[0][0] for i in entro_results.values()], line={"color": "crimson"}, name = "Confounding Lower")])
-    fig.add_scatter(x = x_vals_plot, y= [i[0][1] for i in entro_results.values()], line={"color": "darkorange"}, name= "Confounding Upper")
-    fig.add_scatter(x = x_vals_plot, y= [i[1][0] for i in entro_results.values()], line={"color": "lightblue"}, name= "No Confounding Lower")
-    fig.add_scatter(x = x_vals_plot, y= [i[1][1] for i in entro_results.values()], line={"color": "darkblue"}, name= "No Confounding Upper")
-    fig.update_layout(title_text=f"Entropy Bounds under Confounding and No Confounding for different theta's.",
-                    title_font_size=18, width = 800, margin=dict(l=15, t = 50, r=15, b=15), height = 400)
-    fig.update_xaxes(title_text='Theta', tickvals=x_vals_plot)
-    fig.update_yaxes(title_text='Bound value')
-    fig.add_hline(ate_unconf, line_dash = "dash", annotation_text= f"True ATE No Confounding: {ate_unconf:.2f}", annotation_position = "bottom right")
-    fig.add_hline(ate_conf, line_dash = "dot", annotation_text= f"True ATE Confounding: {ate_conf:.2f}", annotation_position = "top right")
-    fig.show()
+def plot_entropy_bounds(entro_results: dict[float, list[tuple[float, float]]],
+                        ate_conf: float, ate_unconf: float) -> None:
+    """
+    Plot entropy bounds for the confounding and non confounding case.
 
+    Args:
+        entro_results: Dictionary containing bound results with theta values (keys) and a list with
+        two tuples (values) containing first the confounding and then the non confounding lower and
+        upper bound.
+        ate_conf: True ate in the confounding case for drawing the horizontal line.
+        ate_unconf: True in the non confounding case for drawing the horizontal line.
 
-import matplotlib.pyplot as plt
-from matplotlib.figure import Figure
-
-
-def plot_entropy_bounds2(entro_results: dict[float, list[list[float]]],
-                        ate_conf: float, ate_unconf: float,
-                        figsize: tuple[float, float] = (8, 4)) -> Figure:
-    """entro_results[theta] = [[conf_lower, conf_upper], [unconf_lower, unconf_upper]]"""
+    Returns:
+        None as the function's purpose is simply rendering the plot. 
+    """
     thetas = list(entro_results)
-    fig, ax = plt.subplots(figsize=figsize)
+    fig, ax = plt.subplots(figsize = (7.5,4))
 
-    for label, (i, j), colour in [("Confounding Lower", (0, 0), "crimson"),
-                                  ("Confounding Upper", (0, 1), "darkorange"),
-                                  ("No Confounding Lower", (1, 0), "lightblue"),
-                                  ("No Confounding Upper", (1, 1), "darkblue")]:
+    for label, (i, j), colour in [("C Lower", (0, 0), "crimson"),
+                                  ("C Upper", (0, 1), "darkorange"),
+                                  ("NC Lower", (1, 0), "lightblue"),
+                                  ("NC Upper", (1, 1), "darkblue")]:
         ax.plot(thetas, [v[i][j] for v in entro_results.values()],
                 color=colour, marker="o", markersize=4, label=label)
 
@@ -229,10 +221,10 @@ def plot_entropy_bounds2(entro_results: dict[float, list[list[float]]],
                     xytext=(-4, 4 if k == 0 else -4), textcoords="offset points",
                     ha="right", va="bottom" if k == 0 else "top", fontsize=9)
 
-    ax.set(xticks=thetas, xlabel="Theta", ylabel="Bound value")
-    ax.set_title("Entropy Bounds under Confounding and No Confounding for different theta's.", fontsize = 14,
+    ax.set(xticks=thetas, xlabel="Theta", ylabel="Bound value", yticks = np.linspace(-0.6, 0.6, num = 7, endpoint = True), ylim=(-0.8, 0.8))
+    ax.set_title("Entropy Bounds under Confounding (C) and No Confounding (NC) for different theta's.", fontsize = 15,
     fontdict = FONT_INSTRUCTIONS)
-    ax.legend(loc="center left", bbox_to_anchor=(1.02, 0.5), frameon=False)
+    ax.legend(loc="lower left", frameon=True, fontsize = "medium")
     ax.grid(True, linestyle=':', alpha=0.6)
     fig.tight_layout()
 

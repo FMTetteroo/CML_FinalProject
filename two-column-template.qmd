@@ -11,22 +11,22 @@ format:
     pdf-engine: xelatex
     documentclass: article
     classoption: [twocolumn]
-    fontsize: 11pt
+    fontsize: 12pt
     mainfont: "Times New Roman"
     papersize: a4
     geometry:
-      - top=2cm
-      - bottom=2cm
-      - left=2cm
-      - right=2cm
+      - top=1.5cm
+      - bottom=1.5cm
+      - left=1.5cm
+      - right=1.5cm
       - columnsep=0.8cm
     linestretch: 1.0
     number-sections: true
     colorlinks: true
     toc: false
     fig-pos: "htbp"
-    fig-width: 3.3              
-    fig-height: 2.6
+    fig-width: 3.5              
+    fig-height: 2.8
     fig-dpi: 300
     code-block-bg: "#f5f5f5"
     include-in-header:
@@ -79,7 +79,7 @@ In the real world we cannot observe the lower and higher bounds on Y0 and Y1 as 
 # Case study
 
 A job training programme provides the real-world application on which various bound methods are applied. We want to figure out if training (treatment) succeeds in 
-helping more people find a job (outcome). Two synthetic datasets are constructed to illustrate the use of confidence bounds: one with no confounding and one with strong confounding due to motivation. 
+helping more people find a job (outcome). Two synthetic datasets are constructed to illustrate the use of confidence bounds: one with no confounding and one with strong confounding due to motivation (see table 2 and 3). 
 
 |Variable|Purpose|Distribution|
 |---|---|---|
@@ -87,47 +87,50 @@ helping more people find a job (outcome). Two synthetic datasets are constructed
 |Motivation|Unobserved confounder|Binomial|
 |Training|Treatment|Binomial|
 |Employed|Outcome|Binomial|
+: Variable overview {#tbl-results}
 
 ```{python}
 from src.utils import create_data, summary_data_gen
-from src.figures import plot_compare_bounds, plot_fig2_Yadl_replica
+from src.figures import plot_compare_bounds
 from src.manski_entropy_b import construct_entropy_bounds
 from src.yadlowsky_b import construct_yadlowski_bounds
 
 n_participants, beta_u = 1000, 3
 obs_data = create_data(n = n_participants, beta_u=beta_u)
-summary_data_gen(obs_data, n_participants)
+summary_data_gen(obs_data)
 ```
 
-# Manski Bounds
+# Manski bounds
 
-Manski bounds are considered the most honest as they require the least number of assumptions. Manski reduces the estimation of confidence bounds to assuming the worst [best] possible values for the worst [best] case situation. In the context of binary outcomes $[0,1]$, the lowest possible bounds for $Y(0)$ and $Y(1)$ are simply 0 and the highest possible bounds for Y0 and Y1 are 1. The effectiveness of this strategy becomes apparent when looking at the formulation of the bounds on $Y(1)$ per illustration:
+Manski bounds are considered the most honest as they require the least number of assumptions. Manski reduces the estimation of confidence bounds to assuming the worst [best] possible values for the worst [best] case situation. In the context of binary outcomes $[0,1]$, the lowest possible bounds for $Y(0)$ and $Y(1)$ are simply 0 and the highest possible bounds for Y0 and Y1 are 1. The effectiveness of this strategy becomes apparent when looking at the formulation of the bounds on $Y(1)$ per illustration @eq-1:
 $$
 \begin{gathered}
 Y^-_1 = E[Y(1) | X, Z = 1] * P(X=1) \\
 + E[Y(1) | X, Z = 0] * P(Z=0)
 \end{gathered}
-$$
+$$ {#eq-1}
 
-Remember that the lower bound on $Y(1)$ is part of the worst-case scenario. Manski estimates the unseen potential outcome (highlighted) using the worst possible value, which, in the binary case, means zero; if untreated people were treated, the effect would be null!
+Remember that the lower bound on $Y(1)$ is part of the worst-case scenario. Manski estimates the unseen potential outcome (highlighted) using the worst possible value, which, in the binary case, means zero @eq-2; if untreated people were treated, the effect would be null!
 $$ 
-Y^-_1 = E[Y(1) | X, Z = 1]*P(X=1) + 0 * P(Z=0)
-$$
+\begin{aligned}
+Y^-_1 = E[Y(1) | X, Z = 1]*P(X=1) \\ + 0 * P(Z=0)
+\end{aligned}
+$$ {#eq-2}
 
-For the upper bound on $Y(1)$, we assume the best possible value of 1 for the best-case scenario: if untreated people were treated, the effect would be the maximum!
+For the upper bound on $Y(1)$, we assume the best possible value of 1 for the best-case scenario @eq-3: if untreated people were treated, the effect would be the maximum!
 $$
-Y^+_1 = E[Y(1) | X, Z = 1] *P(X=1) + 1 * P(Z=0)
-$$
+Y^+_1 = E[Y(1) | X, Z = 1] *P(X=1)\\ + 1 * P(Z=0)
+$$ {#eq-3}
 
 This strategy produces a width of 1 for the overall confidence bound. The width is determined as follows: $(Y_1 ^+ - Y_1 ^ -) * P (z = 0) + (Y_0 ^+ - Y_0 ^ -) * P (z = 1)$. Essentially this means ‘How big is the effect of receiving treatment for untreated people?’ and ‘How big is the effect of not receiving treatment for treated people?’. Under binary outcomes, $Y_1 ^-$ and $Y_0^-$ are de facto both zero, whilst $Y_1^+$ and $Y_0^+$ equal 1. The width therefore reduces to the sum of the probabilities of being either treated or untreated, which is 1 by mathematical definition: $(1-0) * P(z = 0) + (1-0) * P(z = 1)$.
 
 This seems great news for constructing tight bounds. But, Manski points out that identical bounds on Y0 and Y1 produce a confidence interval containing zero, thus rendering us unable to identify the sign of the treatment effect.
 
-# Entropy Bounds
+# Entropy bounds
 
 Entropy bounds essentially reflect the trade-off between assuming a stronger unobserved confounder through its entropy and the tightness of your confidence bounds (Jiang et al., 2023). When one enforces entropy to be below the entropy threshold, the method produces tighter bounds than the Tian-Pearl bounds (Ibid., fig 4 on p.9). 
 
-Entropy bounds are constructed through a min/max optimalisation process with a constraint on the entropy of the unobserved confounder, see eq. x. Therefore, the confounder’s entropy must remain equal or below the entropy threshold ($\theta$), which represents the minimum value of mutual information $I(Y_x;X)$. The method enforces the degree to which an exterior factor explains the potential outcomes.
+Entropy bounds are constructed through a min/max optimalisation process with entropy constraint ($\theta$), which is the upper bound on the entropy of the unobserved confounder, see eq. 4. The method enforces the degree to which an exterior factor explains the potential outcomes.
 
 $$
 \begin{gathered}
@@ -135,11 +138,15 @@ LB/UB = min/max (\sum_{j}b_{pj}P(x_j)) \\
 s.t. \sum_{i, j}{b_{ij}P(x_j)} = 1; b_{iq}P(x_q)=P(y_i, x_q) \forall i; \\ 0\le b_{ij} \le1 \forall i, j; \\
 \sum_{i, j}{b_{ij}P(x_j)} log(\frac{b_{ij}}{\sum_{k}b_{ik}P(x_k)}) \le \theta
 \end{gathered}
-$$
+$$ {#eq-4}
 
-Theta is either assumed based on expert knowledge or estimated using the observational distributions $P(X)$ i.e. (treatment propensity) and $P(Y|X)$. In the latter case, the distribution type directly impacts the size of theta and hence also its ability to enforce tighter bounds. This is especially true for $P(X)$: The distribution of a binary X has a greater likelihood of producing values close to .5 compared to a distribution for an X with 10 possible values. When P(X) is .5 and $P(Y|X)$ is close to 0 or 1, the entropy threshold becomes high, and the entropy bounds tend to be tighter than Tian-Pearl bounds (Ibid., p.9).
+Theta can be based expert knowledge by using observational data from which a variable is branded as a confounder and the variable's entropy is calculated to function as $\theta$ (see p.10 for futher details).
 
-Back to the eq. x: it finds parameters $b_ij$, which represent the unobserved conditional probabilities $P(Y|X)$. When $P(Y|X)$ equals 1 the effect is the biggest, if it equals zero, the effect is smallest. The lower (upper) bound then informs us what the minimum (maximum) effect is based on the minimal (maximal) sum of conditional probability $P(Y|X)$ times treatment propensity whilst the entropy of $b_ij$ must remain below the entropy threshold.
+The authors' desire to create tighter bounds than those produce by the Tian-Pearl method brought them to the entropy threshold. This threshold is the greatest entropy constraing such that the entropy bounds are slimmer than the Tian-Pearl one given the observational distributions $P(X)$ i.e. (treatment propensity) and $P(Y|X)$. The authors estimate it by taking the maximum value of mutual information $I(Y_x;X)$. The distribution types of $Y$ and $X$ therefore directly impacts the threshold height and hence also its ability to enforce tighter bounds (Ibid.). This is especially true for $P(X)$: The distribution of a binary X has a greater likelihood of producing values close to .5 compared to a distribution for an X with 10 possible values. When P(X) is .5 and $P(Y|X)$ is close to 0 or 1, the entropy threshold becomes high, and the entropy bounds tend to be tighter than Tian-Pearl bounds. 
+
+It is important not to confuse the entropy threshold with $\theta$. A good way of thinking about the two concepts is as follows: consider $\theta$ as exogenous constraint values for which you can calculate multiple bounds. When working with syntethic data, you can even calculate the entropy of your confounder to check the acutal fitting constraint. The threshold then is something you estimate with the distributions to check if your constraint value is high or low enough to creater tigher bounds than the Tian-Pearl method. If your threshold is higher than the constraint $\theta$, you can create tighter bounds.
+
+Back to the @eq-4: it finds parameters $b_ij$, which represent the unobserved conditional probabilities $P(Y|X)$. When $P(Y|X)$ equals 1 the effect is the biggest, if it equals zero, the effect is smallest. The lower (upper) bound then informs us what the minimum (maximum) effect is based on the minimal (maximal) sum of conditional probability $P(Y|X)$ times treatment propensity whilst the entropy of $b_ij$ must remain below the entropy threshold.
 
 A new assumption is introduced during the pursuit towards tighter confidence bounds, namely the strength of entropy (theta). Although the authors introduce a method for computing the entropy constraint, the experiments using observational data derive the relevant confounder and theta from their judgement. They also do not provide any guidelines on experimenting with different theta’s when the choice might not be obvious or even measured. Since the choice of theta has major implications for the tightness of the bounds, researchers should critically inspect the effect of their assumed theta. One could even wonder whether an additional assumption is worth it, as the bounds work best when the confounder has little impact ($\theta: [0, 0.1]$) on the treatment and outcome.
 
@@ -147,24 +154,35 @@ A new assumption is introduced during the pursuit towards tighter confidence bou
 construct_entropy_bounds(obs_data)
 ```
 
-# Yadlowski Bounds
+The entropy bounds are unable to inform us on the direction of size of the actual ATE for both the confounded
+and unconfounded case. Three main reasons apply: Firstly, the entropy of the confounding variables is purposefully very strong, namely .6 for a binomial distribution with .3 chance of being motivated. The entropy threshold likely lies under this constraint and hence this method is unable to produce tighter bounds. With an actual entropy of .6, we should regard the bounds constructed under lower values of theta more as assumption checks than interpretable confidence bounds on the ATE.
+
+Secondly, this method performs better when treatment propensity lies around .5 (Ibid., p.8). However in this synthetic data, treatment has been pushed to its extremes, thus creating tougher circumstances for the method to construct tighter bounds. 
+All in all, this seems to support the authors' assertion at the beginning of their paper that entropy bounds are particularly
+interesting when the expected power of a confounder is low and the entropy constraint lies safely under the entropy threshold.
+
+The broadness of the bounds under no confounding warrants a final note. The cause likely lies in the bound construction method as this version only considers treatment and outcome values, see `src.manski_entropy_b.entropy_ate`. Therefore, the no confounding case is likely treating observed covariates as confounders and also finds it difficult to produce narrow bounds.
+
+# Yadlowski bounds
 
 Yadlowki et al. (2022) bounds combine partial identification with double machine learning to construct even tighter bounds. They introduce the parameter selection bias, denoted gamma, to constrain the impact of unobserved confounding on treatment assignment.
 This explanation takes a top-down approach, dissecting the bound formulation into its components. The lower bound ($\tau^-$, eq. x) is the difference between $\mu^-_1 - \mu_0^+$. This should look familiar; it is the equivalent of Manski’s $Y(1)^- - Y(0)^+$! 
 
 $$
-\tau^{-} = \mu^{-}_1 - \mu^{+}_0  \hspace{0.1cm} where \hspace{0.1cm}
+\begin{gathered}
+\tau^{-} = \mu^{-}_1 - \mu^{+}_0  \hspace{0.1cm} where \\
 \left\{ \begin{array}{cl}
 \mu^{-}_1 & = \mathbb{E}[\mu^{-}_1 (x)] = \mathbb{E}[ZY(1) + (1-Z)\theta_1(x)]  \\
 \mu^{+}_0 & = \mathbb{E}[\mu^{+}_0 (x)] = \mathbb{E}[(1 - Z)Y(0) + Z\theta_0(x)]
 \end{array} \right\}
-$$
+\end{gathered}
+$$ {#eq-5}
 
 The estimation of $\mu$, however, is more complicated than Manski’s approach. Notice nevertheless how mu is constructed similarly to Manski’s notation, namely the average over the observed effect and its unobserved counterfactual (theta). Unlike Manski however, Yadlowski et al. estimate theta instead of assuming the worst possible value.
 
 $$
 \hat{\mu}^{-}_1 = \frac{1}{n} \sum_{k=1}^{K} \sum_{i \in \mathcal{I}_k}
-$$
+$$ {#eq-6}
 
 The first term is simply treatment assignment multiplied by the observed potential outcome. The $\mu_0$ equivalent would be $(1-Z_i) * Y_i$ here, but we will stick to $\mu_1$ throughout this explanation. 
 
@@ -187,7 +205,19 @@ Like the entropy threshold, the assumed selection bias carries significant impli
 construct_yadlowski_bounds(beta_u, obs_data)
 ```
 
-# References {.unnumbered}
+
+# Comparing bounds
+
+
+# Conclusion
+
+
+# References
+
+- Jiang, Z., Wei, L., & Kocaoglu, M. (2023, July). Approximate causal effect identification under weak confounding. In International Conference on Machine Learning (pp. 15125-15143). PMLR.
+- Manski, C. F. (1990). Nonparametric Bounds on Treatment Effects. The American Economic Review, 80(2), 319–323. http://www.jstor.org/stable/2006592
+- Tamer, E. (2010). "Partial Identification in Econometrics." Annual Review of Economics, 2(1), 167-195.
+- Yadlowsky, S., Namkoong, H., Basu, S., Duchi, J., & Tian, L. (2022). "Bounds on the Conditional and Average Treatment Effect with Unobserved Confounding Factors." Annals of Statistics, 50(5), 2587-2615.
 
 ::: {#refs}
 :::

@@ -52,7 +52,7 @@ def entropy_ate(T, Y, theta: float) -> tuple[float, float]:
     lb0, ub0, _ = Entropybounds._ATE_optimization_cf(pyx, ub=theta, p=1, q=0)
     return (lb1 - ub0, ub1 - lb0)
 
-def calculate_entropy_bounds(data_dict: dict[str, typing.Any], true_theta: float = None) -> dict[float, list[tuple[float, float]]]:
+def calculate_entropy_bounds(data_dict: dict[str, typing.Any]) -> dict[float, list[tuple[float, float]]]:
     """
     Calculate the entropy bounds for different theta's and store them in a dictionary.
 
@@ -66,7 +66,7 @@ def calculate_entropy_bounds(data_dict: dict[str, typing.Any], true_theta: float
         the confounded and second the unconfounded case. 
     """
     entro_both = {}
-    for i in ([true_theta] if true_theta is not None else np.linspace(0, 1, 10, endpoint=False)): # make this arguments later (the theta range)
+    for i in np.linspace(0, 1, 10, endpoint=False):
         entropy_bounds_conf  = entropy_ate(data_dict["treatment_conf"], data_dict["employed_conf"], i)
         entropy_bounds_unconf = entropy_ate(data_dict["treatment_unconf"], data_dict["employed_unconf"], i)
         entro_both[i] = [entropy_bounds_conf, entropy_bounds_unconf]
@@ -100,7 +100,7 @@ def calculate_manski_bounds(scenarios:tuple) -> tuple[tuple[float, float], tuple
     return (manski_bounds_conf, manski_bounds_unconf)
 
 
-def construct_entropy_bounds(data_dict: dict[str, typing.Any], true_theta: float = None) -> None:
+def construct_entropy_bounds(data_dict: dict[str, typing.Any]) -> None:
     """
     Construct and plot entropy bounds.
     
@@ -115,12 +115,7 @@ def construct_entropy_bounds(data_dict: dict[str, typing.Any], true_theta: float
     Returns:
         None: figure is simply rendered by the :py:func:`.plot_entropy_bounds`.
     """
-    entro_bounds = calculate_entropy_bounds(data_dict=data_dict, true_theta=true_theta)
+    entro_bounds = calculate_entropy_bounds(data_dict=data_dict)
     plot_entropy_bounds(entro_bounds, data_dict["true_ate_conf"], data_dict["true_ate_unconf"])
 
 # endregioon
-
-# function constructing both entropy and manksi bounds for graphing purposes i.e. final comparison
-# requires function for estimating theta based on synthetic data to determine which theta for entropy
-# note might not be necessary to include true theta in constructing cos that immediately plots the figure w bounds...
-# could do an if statement that if true theta not none, dont do the plot fcn?
