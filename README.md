@@ -15,6 +15,11 @@ application can run locally and all package requirements are satisfied.
     A python installation of 3.11 or higher is required to run this application. 
     3.12 is recommended.
 
+.. note::
+    The pdf is rendered using Quarto. If interested in rendering the document yourself, please first
+    install the necessary quarto extensions. Check the [Quarto installation guide](https://quarto.org/docs/get-started/) 
+    for more information.
+
 ## **Outline:**
 - Why do we need partial identification and confidence bounds?
 - Case study: Job Training Program
@@ -26,18 +31,19 @@ application can run locally and all package requirements are satisfied.
 
 ## Repository structure
 .
-├── Figure_2_Yadlowski.png
-├── final_project.ipynb
+├── bound_explanation.png
 ├── pyproject.toml
 ├── README.md
-└── src
-    ├── __pycache__
-    │   ├── figures.cpython-312.pyc
-    │   ├── manski_entropy_b.cpython-312.pyc
-    │   ├── utils.cpython-312.pyc
-    │   └── yadlowsky_b.cpython-312.pyc
-    ├── _init_.py
-    ├── figures.py
-    ├── manski_entropy_b.py
-    ├── utils.py
-    └── yadlowsky_b.py
+├── src
+│   ├── __pycache__
+│   │   ├── figures.cpython-312.pyc
+│   │   ├── manski_entropy_b.cpython-312.pyc
+│   │   ├── utils.cpython-312.pyc
+│   │   └── yadlowsky_b.cpython-312.pyc
+│   ├── _init_.py
+│   ├── figures.py
+│   ├── manski_entropy_b.py
+│   ├── utils.py
+│   └── yadlowsky_b.py
+├── two-column-template.pdf
+└── two-column-template.qmd

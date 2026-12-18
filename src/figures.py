@@ -10,19 +10,15 @@ import numpy as np
 from matplotlib.patches import Patch
 import plotly.graph_objects as go
 
-GRAPH_POSITIONS = { #set positions circles manually for readability purposes
-    "Education \nyears": (0, 0.8),
-    "Training": (0.8, 0.8),
-    "Employed": (1.6, 0.8),
-    "Motivation": (1.2, 0),
-}
-
 STEEL_BLUE = "#6a9bcc"
+PURPLE = "#6a6acc"
 WARM_ORANGE = "#d97757"
+DARK_ORANGE = "#ba4d2a"
 NEAR_BLACK = "#141413"
 GREEN = "#279f79"
+DARK_GREEN = "#18624a"
 RED = "#961818"
-FONT_INSTRUCTIONS={"size": 12, "family": "Times New Roman", "color": NEAR_BLACK}
+FONT_INSTRUCTIONS={"size": 18, "family": "Times New Roman", "color": NEAR_BLACK}
 
 # endregion
 
@@ -30,34 +26,53 @@ FONT_INSTRUCTIONS={"size": 12, "family": "Times New Roman", "color": NEAR_BLACK}
 
 # region Comp bounds
 
-def plot_compare_bounds(manski_b, entropy_b, yadl_b, true_ate, scen_type:str = "Confounding") -> None:
-    """Plot a comparison of the different boudning methods."""
-    methods_ate = [
-        ("Manski (No Assumptions)", manski_b, STEEL_BLUE),
-        ("Entropy (theta=0.1)", entropy_b, GREEN),
-        ("Yadlowski", [yadl_b.lower, yadl_b.upper], WARM_ORANGE),
+def plot_compare_bounds(results_m, results_e, results_y, data_dict, beta_u, true_entropy) -> None:
+    """
+    Plot a comparison of the different boudning methods.
+    
+    Args:
+        results_m: Manski bounds, tuple with first confounding then unconfounding bounds.
+        results_e: Entropy bounds, dictionary with all bounds for both scenarios.
+        results_y: Yadlowski bounds, dictionary with all bounds for both scenarios.
+        data_dict: Synthetic data containing both a with and without confounding scenario.
+        beta_u: strength of the confounding variable.
+        true_entropy: Entropy of confounding variable motivation
+
+    Returns:
+        None, function simply renders the plot.
+    """
+    fig, ax = plt.subplots(figsize=(25, 20))
+
+    methods = [
+        ("Manski - confounded", results_m[0], STEEL_BLUE),
+        ("Manski - unconfounded", results_m[1], PURPLE),
+        (f"Entropy (θ={true_entropy}) - confounded",   results_e[true_entropy][0], GREEN),
+        (f"Entropy (θ={true_entropy}) - unconfounded", results_e[true_entropy][1], DARK_GREEN),
+        (f"Yadlowski (Γ = {np.exp(beta_u):.2f}) - confounded", results_y[(np.exp(beta_u), "Conf")], WARM_ORANGE),
+        (f"Yadlowski (Γ = {np.exp(beta_u):.2f})- unconfounded", results_y[(np.exp(beta_u), "Unconf")], DARK_ORANGE),
     ]
-    fig, ax = plt.subplots(figsize=(9, 5))
 
-    for i, (label, bounds, color) in enumerate(methods_ate):
-        width = bounds[1] - bounds[0]
-        ax.barh(i, width, left=bounds[0], height=0.5, color=color,
-                edgecolor=NEAR_BLACK, linewidth=0.8, alpha=0.85)
-        ax.text(bounds[1] + 0.01, i, f"[{bounds[0]:.3f}, {bounds[1]:.3f}]",
-                va="center", fontsize=9, color=NEAR_BLACK)
+    for i, (label, (lo, hi), color) in enumerate(methods):
+        # Add a small gap between method groups (every 2 bars)
+        y = i + 0.4 * (i // 2)
+        ax.barh(y, hi - lo, left=lo, height=0.6, color=color,
+                edgecolor=NEAR_BLACK, linewidth=0.8, alpha=0.9)
+        ax.text(hi + 0.01, y, f"[{lo:.3f}, {hi:.3f}]",
+                va="center", fontsize=30, color=NEAR_BLACK)
 
-    ax.axvline(x=true_ate, color=NEAR_BLACK, linestyle="--", linewidth=2,
-            label=f"True ATE = {true_ate:.2f}")
+    ax.set_yticks([i + 0.4 * (i // 2) for i in range(len(methods))])
+    ax.set_yticklabels([m[0] for m in methods], fontsize = 40, fontdict=FONT_INSTRUCTIONS)
+    ax.invert_yaxis()
 
-    ax.set_yticks([0, 1, 2])
-    ax.set_yticklabels(["Manski (No Assumptions)","Entropy (theta=0.1)", r"Yadlowski ($\Gamma$)"], fontdict=FONT_INSTRUCTIONS)
-    ax.set_xlabel("Average Treatment Effect (ATE)", fontdict=FONT_INSTRUCTIONS)
-    title = "Comparing Causal Bounds on the ATE "
-    if scen_type == "Unconfounding":
-        title += "under No Confounding"
-    else: title += "under Unonbserved Confounding"
-    ax.set_title(title, fontsize=20, fontdict=FONT_INSTRUCTIONS)
-    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.12), fontsize=10, ncol=2)
+    ax.axvline(x=data_dict["true_ate_conf"], color=NEAR_BLACK, linestyle=":", linewidth=2,
+            label=f"True ATE Confounded = {data_dict["true_ate_conf"]:.2f}")
+    ax.axvline(x=data_dict["true_ate_unconf"], color=NEAR_BLACK, linestyle="--", linewidth=2,
+            label=f"True ATE No Confounding = {data_dict["true_ate_unconf"]:.2f}")
+
+    ax.set_xlabel("Average Treatment Effect (ATE)", fontsize = 40, fontdict=FONT_INSTRUCTIONS)
+    title = "Comparing Causal Bounds on the ATE with and without Unobserved Confounding "
+    ax.set_title(title, fontsize=50, fontdict=FONT_INSTRUCTIONS)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.12), fontsize=40, ncol=2)
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
     plt.show()
@@ -66,8 +81,7 @@ def plot_compare_bounds(manski_b, entropy_b, yadl_b, true_ate, scen_type:str = "
 
 # region Entropy Bound 
 
-def plot_entropy_bounds(entro_results: dict[float, list[tuple[float, float]]],
-                        ate_conf: float, ate_unconf: float) -> None:
+def plot_entropy_bounds(entro_results: dict[float, list[tuple[float, float]]], ate_conf: float, ate_unconf: float) -> None:
     """
     Plot entropy bounds for the confounding and non confounding case.
 
@@ -79,10 +93,10 @@ def plot_entropy_bounds(entro_results: dict[float, list[tuple[float, float]]],
         ate_unconf: True in the non confounding case for drawing the horizontal line.
 
     Returns:
-        None as the function's purpose is simply rendering the plot. 
+        None: the function's purpose is simply rendering the plot. 
     """
     thetas = list(entro_results)
-    fig, ax = plt.subplots(figsize = (7.5,4))
+    fig, ax = plt.subplots(figsize = (11,8))
 
     for label, (i, j), colour in [("C Lower", (0, 0), "crimson"),
                                   ("C Upper", (0, 1), "darkorange"),
@@ -97,12 +111,14 @@ def plot_entropy_bounds(entro_results: dict[float, list[tuple[float, float]]],
         ax.axhline(y, color="black", linestyle=style, linewidth=1)
         ax.annotate(f"True ATE {name}: {y:.2f}", xy=(1, y), xycoords=ax.get_yaxis_transform(),
                     xytext=(-4, 4 if k == 0 else -4), textcoords="offset points",
-                    ha="right", va="bottom" if k == 0 else "top", fontsize=9)
+                    ha="right", va="bottom" if k == 0 else "top", fontsize=14)
 
-    ax.set(xticks=thetas, xlabel="Theta", ylabel="Bound value", yticks = np.linspace(-0.6, 0.6, num = 7, endpoint = True), ylim=(-0.8, 0.8))
-    ax.set_title("Entropy Bounds under Confounding (C) and No Confounding (NC) for different theta's.", fontsize = 15,
+    ax.set(xticks=thetas, yticks = np.linspace(-0.6, 0.6, num = 7, endpoint = True), ylim=(-0.8, 0.8))
+    ax.set_xlabel("Theta", fontdict = FONT_INSTRUCTIONS)
+    ax.set_ylabel("Bound value", fontdict = FONT_INSTRUCTIONS)
+    ax.set_title("Entropy Bounds under Confounding (C) and No Confounding (NC) for different theta's.", fontsize = 20,
     fontdict = FONT_INSTRUCTIONS)
-    ax.legend(loc="lower left", frameon=True, fontsize = "medium")
+    ax.legend(loc="lower left", frameon=True, fontsize = "large")
     ax.grid(True, linestyle=':', alpha=0.6)
     fig.tight_layout()
 
@@ -111,13 +127,23 @@ def plot_entropy_bounds(entro_results: dict[float, list[tuple[float, float]]],
 # region fig 2 Yadl repl 
 
 def plot_fig2_Yadl_replica(results_dict:dict[str, list[float]], true_ate: float, type_scen:str = "Confounding") -> None: 
+    """
+    Replicate figure 2 of the Yadlowski paper to illustrate the widening bounds as gamma increases.
 
+    Args:
+        results_dict: Dictionary containing the calculated Yadlowski bounds for each gamma and scenario.
+        true_ate: True ate depending on the scenario parsed through.
+        type_scen: Confounding or No Confounding to render correct titles.
+
+    Returns:
+        None: function simply renders the plot.
+    """
     # Extract and sort the gammas and their corresponding bounds
     gammas = sorted(results_dict.keys())
     lowers = [results_dict[g][0] for g in gammas]
     uppers = [results_dict[g][1] for g in gammas]
 
-    plt.figure(figsize=(9, 5))
+    plt.figure(figsize=(11, 8))
 
     if type_scen == "Confounding":
         col = 'tab:blue'
@@ -133,15 +159,15 @@ def plot_fig2_Yadl_replica(results_dict:dict[str, list[float]], true_ate: float,
     # Add true ATE as horizontal line
     plt.axhline(true_ate, color='gray', linestyle='--', linewidth=1, label='True ATE')
 
-    plt.xlabel(r'Sensitivity Parameter $\Gamma$', fontsize=12)
+    plt.xlabel(r'Sensitivity Parameter $\Gamma$', fontsize=16)
     title = r"Average Treatment Effect (ATE) Bounds of $\Gamma$ "
     if type_scen == "Unconfounding":
         title += "under No Confounding"
     else: title += "under Unobserved Confounding"
-    plt.ylabel('Average Treatment Effect (ATE) Bounds', fontsize=12)
-    plt.title(title, fontsize=14)
+    plt.ylabel('Average Treatment Effect (ATE) Bounds', fontsize=16)
+    plt.title(title, fontsize=20)
     plt.grid(True, linestyle=':', alpha=0.6)
-    plt.legend(frameon=True, loc='upper left')
+    plt.legend(frameon=True, loc='upper left', fontsize = "large")
 
     plt.xlim(min(gammas), max(gammas))
 
