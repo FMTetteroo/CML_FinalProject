@@ -6,19 +6,27 @@
 All requirements of the repository can be installed through an (editable) package. This ensures the
 application can run locally and all package requirements are satisfied.
 
-.. code-block::
+```text
     cd <application-root-directory>
     python -m pip install pip --upgrade
     pip install -e .
+```
 
-.. note::
-    A python installation of 3.11 or higher is required to run this application. 
-    3.12 is recommended.
+> [!CAUTION]
+>  My installation requires me to install the package `llvm-openmp` using conda-forge. Not all
+>  laptops require this but in case the error "You are running 32-bit Python on a 64-bit OS" appears
+>  run this command in your terminal: `conda install conda-forge::llvm-openmp`
 
-.. note::
-    The pdf is rendered using Quarto. If interested in rendering the document yourself, please first
-    install the necessary quarto extensions. Check the [Quarto installation guide](https://quarto.org/docs/get-started/) 
-    for more information.
+> [!NOTE]
+>   A python installation of 3.11 or higher is required to run this application. 
+>   Python version 3.12 is recommended.
+
+> [!NOTE]
+>   The pdf is rendered using Quarto. If interested in rendering the document yourself, please first
+>   install the necessary quarto extensions. Check the [Quarto installation guide](https://quarto.org/docs/get-started/) 
+>   for more information. Try running `source ./opt/anaconda3/bin/activate sths` and then
+>   `quarto preview ./CML_FinalProject/confidence_bounds_tutorial.qmd --no-browser --no-watch-inputs` 
+>   if the preview function does not function easily.
 
 ## **Outline:**
 - Why do we need partial identification and confidence bounds?

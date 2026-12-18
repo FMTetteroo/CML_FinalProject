@@ -1,5 +1,5 @@
 [project]
-name = "demo-session10"
+name = "Confidence_Bounds"
 version = "1.0.0"
 description = "Demo on partial identification and confidence bounds"
 readme = "README.md"
@@ -10,13 +10,10 @@ dependencies = [
     "pandas>=2.3.1",
     "pandas-stubs>=2.2.2",
     "plotly>=6.5.0",
-    "ruff>=0.14.1",
     "scikit-learn>=1.7.2",
     "causalboundingengine==0.1.5",
     "numpy>=1.18.0",
     "xgboost==3.0.1",
-    "networkx==3.7",
-    "llvm-openmp==21.1.8",
 ]
 
 [tool.pyright]
