@@ -30,20 +30,18 @@ application can run locally and all package requirements are satisfied.
 
 
 ## Repository structure
+
+```text
 .
 ├── bound_explanation.png
 ├── pyproject.toml
 ├── README.md
 ├── src
-│   ├── __pycache__
-│   │   ├── figures.cpython-312.pyc
-│   │   ├── manski_entropy_b.cpython-312.pyc
-│   │   ├── utils.cpython-312.pyc
-│   │   └── yadlowsky_b.cpython-312.pyc
-│   ├── _init_.py
+│   ├── __init__.py
 │   ├── figures.py
 │   ├── manski_entropy_b.py
 │   ├── utils.py
 │   └── yadlowsky_b.py
-├── two-column-template.pdf
-└── two-column-template.qmd
+├── confidence_bounds_tutorial.pdf
+└── confidence_bounds_tutorial.qmd
+```
