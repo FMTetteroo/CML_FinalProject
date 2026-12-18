@@ -61,7 +61,8 @@ def plot_compare_bounds(results_m, results_e, results_y, data_dict, beta_u, true
                 va="center", fontsize=30, color=NEAR_BLACK)
 
     ax.set_yticks([i + 0.4 * (i // 2) for i in range(len(methods))])
-    ax.set_yticklabels([m[0] for m in methods], fontsize = 40, fontdict=FONT_INSTRUCTIONS)
+    ax.set_yticklabels([m[0] for m in methods], fontdict=FONT_INSTRUCTIONS)
+    ax.tick_params(axis="y", labelsize=40)
     ax.invert_yaxis()
 
     ax.axvline(x=data_dict["true_ate_conf"], color=NEAR_BLACK, linestyle=":", linewidth=2,

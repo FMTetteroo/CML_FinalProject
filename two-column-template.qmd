@@ -208,6 +208,7 @@ The actual gamma lies at 20 ($e^3$), which leaves significant room for disparagi
 # Comparing bounds
 
 ```{python}
+#| out-width: 100%
 results_man = calculate_manski_bounds(obs_data)
 plot_compare_bounds(results_man, results_ent, results_yadl, obs_data, beta_u, 0.6)
 ```
